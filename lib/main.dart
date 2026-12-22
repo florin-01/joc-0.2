@@ -98,7 +98,7 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   const Text('TAP DODGER', style: TextStyle(
                     fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: 2.4)),
-                  _pill('0.2 BETA', cyan),
+                  _pill('0.3 BETA', cyan),
                 ],
               ),
               const SizedBox(height: 28),
@@ -167,10 +167,10 @@ class _HomePageState extends State<HomePage> {
               const Text('HOW TO PLAY', style: TextStyle(
                 fontWeight: FontWeight.w900, letterSpacing: 1.5)),
               const SizedBox(height: 8),
-              const Text('Glisează stânga-dreapta sau atinge poziția dorită. Evită formele roz și rezistă cât mai mult.',
+              const Text('Glisează cu degetul pentru a controla jucătorul. Evită obstacolele roz: viteza și frecvența lor cresc pe măsură ce avansezi.',
                 style: TextStyle(color: Colors.white60, height: 1.5)),
               const SizedBox(height: 20),
-              const Center(child: Text('TAP DODGER • PROTOTYPE 0.2',
+              const Center(child: Text('TAP DODGER • PROTOTYPE 0.3',
                 style: TextStyle(color: Colors.white24, fontSize: 10, letterSpacing: 1.5))),
             ],
           ),
@@ -179,7 +179,7 @@ class _HomePageState extends State<HomePage> {
         top: false,
         child: Padding(
           padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Text('AD PLACEHOLDER • Test ads only during development',
+          child: Text('TAP DODGER 0.3 • ARCADE SURVIVAL',
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.white24, fontSize: 9)),
         ),
@@ -237,6 +237,9 @@ class _GamePageState extends State<GamePage> {
   bool running = false;
   bool started = false;
   bool submitted = false;
+  bool collided = false;
+  bool newRecord = false;
+  int level = 1;
   double playerX = .5;
   final double playerY = .82;
   int score = 0;
@@ -262,7 +265,8 @@ class _GamePageState extends State<GamePage> {
     setState(() {
       obstacles.clear(); playerX = .5; score = 0;
       spawnClock = 0; elapsed = 0; running = true;
-      started = true; submitted = false;
+      started = true; submitted = false; collided = false;
+      newRecord = false; level = 1;
     });
     timer = Timer.periodic(const Duration(milliseconds: 16), (_) => tick());
   }
@@ -272,32 +276,43 @@ class _GamePageState extends State<GamePage> {
     const dt = .016;
     elapsed += dt;
     spawnClock += dt;
-    final difficulty = 1.0 + min(elapsed / 38, 1.6).toDouble();
-    final spawnInterval = max(.42, .94 - elapsed * .006).toDouble();
+    final nextScore = (elapsed * 10).floor();
+    final nextLevel = 1 + (nextScore ~/ 120);
+    final difficulty = 1.0 + min((nextLevel - 1) * .17, 1.7).toDouble();
+    final spawnInterval = max(.34, .94 - (nextLevel - 1) * .075).toDouble();
     if (spawnClock >= spawnInterval) {
       spawnClock = 0;
-      final size = .085 + random.nextDouble() * .035;
-      obstacles.add(Obstacle(.05 + random.nextDouble() * .9, -.08,
-        size, (.34 + random.nextDouble() * .15) * difficulty));
+      final obstacleSize = .082 + random.nextDouble() * .034;
+      final laneX = .055 + random.nextDouble() * .89;
+      obstacles.add(Obstacle(laneX, -.09, obstacleSize,
+        (.34 + random.nextDouble() * .16) * difficulty));
     }
-    for (final o in obstacles) { o.y += o.speed * dt; }
-    obstacles.removeWhere((o) => o.y > 1.15);
-    for (final o in obstacles) {
-      if ((playerX - o.x).abs() < o.size / 2 + .038 &&
-          (playerY - o.y).abs() < o.size / 2 + .038) {
-        endGame(); return;
+    for (final obstacle in obstacles) {
+      obstacle.y += obstacle.speed * dt;
+    }
+    obstacles.removeWhere((obstacle) => obstacle.y > 1.16);
+    setState(() {
+      score = nextScore;
+      level = nextLevel;
+    });
+    for (final obstacle in obstacles) {
+      if ((playerX - obstacle.x).abs() < obstacle.size / 2 + .038 &&
+          (playerY - obstacle.y).abs() < obstacle.size / 2 + .038) {
+        HapticFeedback.mediumImpact();
+        endGame();
+        return;
       }
     }
-    setState(() => score = (elapsed * 10).floor());
   }
 
   Future<void> endGame() async {
     timer?.cancel();
-    setState(() => running = false);
+    setState(() { running = false; collided = true; });
     if (submitted) return;
     submitted = true;
     final p = await SharedPreferences.getInstance();
     final newBest = max(best, score);
+    newRecord = score > best;
     final games = (p.getInt('played') ?? 0) + 1;
     final key = 'daily_${DailyChallenge.dateKey}';
     final priorDaily = p.getInt(key) ?? 0;
@@ -312,7 +327,8 @@ class _GamePageState extends State<GamePage> {
 
   void move(DragUpdateDetails d, Size size) {
     if (!running) return;
-    setState(() => playerX = (playerX + d.delta.dx / size.width).clamp(.06, .94).toDouble());
+    final targetX = (d.localPosition.dx / size.width).clamp(.06, .94).toDouble();
+    setState(() => playerX = targetX);
   }
 
   @override
@@ -326,7 +342,7 @@ class _GamePageState extends State<GamePage> {
         fontSize: 13, letterSpacing: 1.5, fontWeight: FontWeight.w900)),
       actions: [Center(child: Padding(
         padding: const EdgeInsets.only(right: 18),
-        child: Text('SCORE  $score', style: const TextStyle(fontWeight: FontWeight.bold)),
+        child: Text('SCORE  $score  •  LV $level', style: const TextStyle(fontWeight: FontWeight.bold)),
       ))],
     ),
     body: LayoutBuilder(builder: (context, outer) {
@@ -347,14 +363,20 @@ class _GamePageState extends State<GamePage> {
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(color: cyan.withOpacity(.35))),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(started ? 'RUN COMPLETE' : 'READY?',
+                Text(started ? (collided ? 'GAME OVER' : 'RUN COMPLETE') : 'READY?',
                   style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
                 const SizedBox(height: 8),
-                Text(started ? 'Scorul tău: $score' : 'Evită obstacolele și urcă în clasament.',
+                Text(started ? 'Scor final: $score' : 'Glisează cu degetul și evită obstacolele.',
                   textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60)),
                 if (started) ...[
-                  const SizedBox(height: 8),
-                  Text('Record personal: $best', style: const TextStyle(color: cyan)),
+                  const SizedBox(height: 12),
+                  Text('RECORD PERSONAL  $best', style: const TextStyle(color: cyan, fontWeight: FontWeight.bold, letterSpacing: 1)),
+                  if (newRecord) ...[
+                    const SizedBox(height: 8),
+                    const Text('★ RECORD NOU!', style: TextStyle(color: Color(0xFFFFD166), fontWeight: FontWeight.w900)),
+                  ],
+                  const SizedBox(height: 6),
+                  Text('Nivel atins: $level', style: const TextStyle(color: Colors.white54, fontSize: 12)),
                 ],
                 const SizedBox(height: 18),
                 FilledButton(
@@ -368,7 +390,7 @@ class _GamePageState extends State<GamePage> {
             )),
           if (running)
             const Positioned(left: 0, right: 0, bottom: 18,
-              child: Text('GLISEAZĂ SAU ATINGE PENTRU A TE MIȘCA',
+              child: Text('URMĂREȘTE CU DEGETUL • NIVEL $level',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white38, fontSize: 10, letterSpacing: 1.2))),
         ]),
