@@ -2,11 +2,9 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'services/ads_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await AdsService.initialize();
   runApp(const TapDodgerApp());
 }
 
@@ -308,9 +306,6 @@ class _GamePageState extends State<GamePage> {
     await p.setInt(key, max(priorDaily, score));
     best = newBest;
     runCount = games;
-    if (games % 3 == 0) {
-      await AdsService.showInterstitial();
-    }
     if (mounted) setState(() {});
     widget.onFinished();
   }

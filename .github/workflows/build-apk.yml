@@ -21,23 +21,6 @@ jobs:
       - name: Generate Android project files
         run: flutter create --platforms=android .
 
-      - name: Configure Google Mobile Ads test App ID
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('android/app/src/main/AndroidManifest.xml')
-          s = p.read_text()
-          marker = '<application'
-          start = s.find(marker)
-          if start < 0:
-              raise SystemExit('AndroidManifest.xml has no application element')
-          end = s.find('>', start) + 1
-          meta = '\n        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713" />'
-          if 'com.google.android.gms.ads.APPLICATION_ID' not in s:
-              s = s[:end] + meta + s[end:]
-          p.write_text(s)
-          PY
-
       - name: Resolve dependencies
         run: flutter pub get
 
