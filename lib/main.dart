@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
@@ -389,7 +390,7 @@ class _GamePageState extends State<GamePage> {
               ]),
             )),
           if (running)
-            const Positioned(left: 0, right: 0, bottom: 18,
+            Positioned(left: 0, right: 0, bottom: 18,
               child: Text('URMĂREȘTE CU DEGETUL • NIVEL $level',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white38, fontSize: 10, letterSpacing: 1.2))),
