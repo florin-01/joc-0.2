@@ -31,3 +31,13 @@
 - The current score is based on elapsed time. It is suitable for a prototype, not a secure competitive ranking.
 - Daily challenge uses UTC date to avoid different challenge dates across time zones.
 - No login, cloud sync, rewarded ads, purchases, or production consent flow yet.
+
+## Build an installable APK with GitHub Actions
+This workspace does not include the Flutter SDK or Android SDK, so it cannot compile an APK locally. A GitHub Actions workflow is included at `.github/workflows/build-apk.yml` to compile it in GitHub's hosted Android build environment.
+
+1. Create a GitHub repository and upload/push the contents of this folder to its `main` branch.
+2. Open the repository's **Actions** tab and run **Build Tap Dodger APK** (or let the workflow run after pushing to `main`).
+3. Open the completed workflow run, scroll to **Artifacts**, and download `tap-dodger-android-apk`.
+4. Extract `app-release.apk` and share it with Android testers.
+
+The workflow configures Google's official sample AdMob App ID and the app uses Google's official test interstitial unit ID. Do not use test ads as production monetization. This APK is for Android only; iOS requires a separate build on macOS.
